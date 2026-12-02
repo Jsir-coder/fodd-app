@@ -140,6 +140,12 @@
   <div class="container">
     <h1>🌐 云同步配置向导</h1>
 
+    <div style="text-align: center; margin-bottom: 20px;">
+      <a href="help.html" style="color: #667eea; text-decoration: none; font-size: 14px;">
+        ❓ 需要帮助？查看使用指南
+      </a>
+    </div>
+
     <div class="step">
       <span class="step-number">1</span>
       <strong>输入 GitHub Token</strong>
@@ -154,10 +160,14 @@
       <span class="step-number">2</span>
       <strong>输入共享 Gist ID</strong>
       <p style="margin: 10px 0 0 40px; font-size: 14px; color: #666;">
-        请输入管理员提供的 Gist ID（所有用户共享同一个）
+        如果你是<strong>第一个用户</strong>，留空此框（系统会自动创建并显示 Gist ID）<br>
+        如果你是<strong>其他用户</strong>，请输入管理员提供的 Gist ID
       </p>
-      <input type="text" id="gistIdInput" placeholder="留空则创建新的（仅管理员）" />
-      <div class="token-hint">⚠️ 如果你不是第一个用户，必须输入已有的 Gist ID</div>
+      <input type="text" id="gistIdInput" placeholder="第一个用户留空，其他用户必填" />
+      <div class="token-hint">
+        💡 留空 = 创建新的 Gist（仅第一个用户）<br>
+        ⚠️ 其他用户必须输入相同的 Gist ID 才能共享数据
+      </div>
     </div>
 
     <button onclick="setupCloud()" id="setupBtn">🚀 开始配置云同步</button>
@@ -171,8 +181,10 @@
 
     <div class="warning">
       <strong>⚠️ 重要提示：</strong><br>
-      • <strong>第一个用户</strong>：留空 Gist ID，系统会自动创建并显示给你<br>
-      • <strong>其他用户</strong>：必须输入第一个用户的 Gist ID，才能共享数据
+      • <strong>第一个用户</strong>：只填 Token，留空 Gist ID → 系统会创建新的 Gist 并显示给你<br>
+      • <strong>其他用户</strong>：Token 和 Gist ID 都要填写（使用第一个用户的配置信息）<br>
+      • <strong>Token格式</strong>：必须是以 ghp_ 开头的完整 GitHub Token<br>
+      • <strong>每次留空 Gist ID 都会创建新的 Gist，导致数据不同步！</strong>
     </div>
 
     <div class="info">
@@ -204,8 +216,17 @@
         return;
       }
 
+      // 更严格的Token验证
       if (!token.startsWith('ghp_') && !token.startsWith('github_pat_')) {
-        alert('Token 格式不正确，应该以 ghp_ 或 github_pat_ 开头');
+        alert('❌ Token 格式不正确！\n\nGitHub Token 应该以 ghp_ 或 github_pat_ 开头\n\n示例：ghp_xxxxxxxxxxxxxxxxxxxx\n\n你输入的: ' + token);
+        tokenInput.focus();
+        return;
+      }
+
+      // 检查Token长度（GitHub Token通常较长）
+      if (token.length < 20) {
+        alert('❌ Token 太短，这不是有效的 GitHub Token\n\n请确认你输入的是完整的 GitHub Personal Access Token');
+        tokenInput.focus();
         return;
       }
 
@@ -241,6 +262,9 @@
 
           if (!response.ok) {
             const errorData = await response.json();
+            if (response.status === 401) {
+              throw new Error('Token 无效或已过期，请重新生成 Token');
+            }
             throw new Error(errorData.message || '创建云存储失败');
           }
 
@@ -255,6 +279,11 @@
           });
 
           if (!response.ok) {
+            if (response.status === 401) {
+              throw new Error('Token 无效或已过期');
+            } else if (response.status === 404) {
+              throw new Error('Gist ID 不存在或无权访问');
+            }
             throw new Error('Gist ID 无效或无权访问');
           }
         }
@@ -272,12 +301,27 @@
           // 第一个用户 - 显示 Gist ID 供其他人使用
           status.innerHTML = `
             ✅ 配置成功！你是第一个用户<br>
-            <small style="display: block; margin-top: 10px; padding: 10px; background: #fff3cd; color: #856404; border-radius: 5px;">
-              <strong>请复制以下 Gist ID 分享给其他用户：</strong><br>
-              <code style="font-size: 16px; font-weight: bold;">${finalGistId}</code>
-            </small>
+            <div style="margin-top: 15px; padding: 15px; background: #fff3cd; color: #856404; border-radius: 8px;">
+              <strong style="font-size: 16px;">📋 请复制以下信息分享给其他用户：</strong><br><br>
+              <div style="background: white; padding: 10px; border-radius: 5px; margin-top: 10px;">
+                <strong>Token:</strong><br>
+                <input type="text" readonly value="${token}"
+                  onclick="this.select()"
+                  style="width: 100%; padding: 8px; font-size: 12px; font-family: monospace; border: 1px solid #ddd; border-radius: 5px; margin-top: 5px;">
+              </div>
+              <div style="background: white; padding: 10px; border-radius: 5px; margin-top: 10px;">
+                <strong>Gist ID:</strong><br>
+                <input type="text" readonly value="${finalGistId}"
+                  onclick="this.select()"
+                  style="width: 100%; padding: 8px; font-size: 14px; font-family: monospace; border: 1px solid #ddd; border-radius: 5px; margin-top: 5px; color: #d63384; font-weight: bold;">
+              </div>
+              <button onclick="copyConfigInfo('${token}', '${finalGistId}')"
+                style="width: 100%; margin-top: 10px; padding: 10px; background: #28a745; color: white; border: none; border-radius: 5px; cursor: pointer;">
+                📋 一键复制完整配置信息
+              </button>
+            </div>
             <small style="display: block; margin-top: 10px;">
-              3秒后自动跳转...
+              5秒后自动跳转...
             </small>
           `;
         } else {
@@ -293,7 +337,7 @@
         // 跳转到主应用
         setTimeout(() => {
           window.location.href = 'index-cloud.html';
-        }, 3000);
+        }, 5000);
 
       } catch (error) {
         loading.style.display = 'none';
@@ -330,6 +374,44 @@
         `;
       }
     });
+
+    // 一键复制完整配置信息
+    function copyConfigInfo(token, gistId) {
+      const configText = `📱 点菜小程序配置信息
+
+网址：
+https://jsir-coder.github.io/fodd-app/setup-cloud.html
+
+GitHub Token：
+${token}
+
+Gist ID：
+${gistId}
+
+使用步骤：
+1. 打开上面的网址
+2. 第一个框输入 Token
+3. 第二个框输入 Gist ID
+4. 点击"开始配置云同步"
+5. 完成！`;
+
+      // 创建临时文本框
+      const textarea = document.createElement('textarea');
+      textarea.value = configText;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+
+      try {
+        document.execCommand('copy');
+        alert('✅ 配置信息已复制到剪贴板！\n可以直接粘贴发给其他用户了');
+      } catch (e) {
+        alert('复制失败，请手动复制：\n\n' + configText);
+      }
+
+      document.body.removeChild(textarea);
+    }
 
     // 支持回车键提交
     document.getElementById('gistIdInput').addEventListener('keypress', (e) => {

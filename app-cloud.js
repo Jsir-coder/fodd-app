@@ -18,8 +18,13 @@ class CloudDataSync {
     // 检查是否配置了云存储
     if (this.gistId && this.gistToken) {
       this.useCloud = true;
+      console.log('☁️ 云同步已启用');
+      console.log('Gist ID:', this.gistId);
+      console.log('Token:', this.gistToken.substring(0, 10) + '...');
       await this.syncFromCloud();
       this.startAutoSync();
+    } else {
+      console.log('📱 使用本地存储模式（未配置云同步）');
     }
     return this.getLocal();
   }
@@ -44,7 +49,10 @@ class CloudDataSync {
 
       // 保存到云端
       if (this.useCloud) {
+        console.log('💾 正在同步到云端...');
         await this.syncToCloud(orders);
+      } else {
+        console.log('💾 已保存到本地存储');
       }
 
       return true;
@@ -84,11 +92,17 @@ class CloudDataSync {
         })
       });
 
-      if (!response.ok) {
-        console.warn('云端同步失败');
+      if (response.ok) {
+        console.log('✅ 数据已同步到云端');
+      } else if (response.status === 401) {
+        console.error('❌ Token 无效或已过期，请重新配置');
+        alert('Token 已失效，请重新配置云同步');
+        this.useCloud = false;
+      } else {
+        console.warn('❌ 云端同步失败，状态码:', response.status);
       }
     } catch (e) {
-      console.warn('云端同步失败:', e);
+      console.warn('❌ 云端同步失败:', e);
     }
   }
 
@@ -108,10 +122,22 @@ class CloudDataSync {
         const fileContent = gist.files['food-orders.json']?.content;
 
         if (fileContent) {
-          const orders = JSON.parse(fileContent);
-          localStorage.setItem(this.storageKey, JSON.stringify(orders));
-          this.notifyListeners(orders);
+          const cloudOrders = JSON.parse(fileContent);
+          const localOrders = this.getLocal();
+
+          // 比较云端和本地数据，如果不同则更新
+          if (JSON.stringify(cloudOrders) !== JSON.stringify(localOrders)) {
+            console.log('检测到云端数据更新，正在同步...');
+            localStorage.setItem(this.storageKey, JSON.stringify(cloudOrders));
+            this.notifyListeners(cloudOrders);
+          }
         }
+      } else if (response.status === 401) {
+        console.error('Token 无效或已过期，请重新配置');
+        this.useCloud = false;
+      } else if (response.status === 404) {
+        console.error('Gist 不存在，请检查 Gist ID');
+        this.useCloud = false;
       }
     } catch (e) {
       console.warn('从云端同步失败:', e);
@@ -122,9 +148,12 @@ class CloudDataSync {
   startAutoSync() {
     if (this.syncInterval) return;
 
+    // 每5秒同步一次，确保多用户编辑能快速看到
     this.syncInterval = setInterval(async () => {
       await this.syncFromCloud();
-    }, 10000); // 每10秒同步一次
+    }, 5000); // 每5秒同步一次
+
+    console.log('🔄 自动同步已启动，每5秒检查一次云端更新');
   }
 
   // 停止自动同步

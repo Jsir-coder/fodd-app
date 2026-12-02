@@ -76,18 +76,32 @@
   <div id="config-panel" class="config-panel" style="display: none;">
     <button class="toggle-btn" onclick="toggleConfig()">×</button>
     <h4>⚙️ 云同步配置</h4>
-    <input type="text" id="api-key" placeholder="Deta API Key (可选)" />
-    <input type="text" id="project-key" placeholder="项目Key (可选)" />
+    <div id="current-config" style="margin-bottom: 15px; padding: 10px; background: #e7f3ff; border-radius: 8px; font-size: 12px;">
+      <div style="margin-bottom: 5px;">
+        <strong>Token:</strong><br>
+        <code id="show-token" style="font-size: 10px; word-break: break-all;">-</code>
+      </div>
+      <div>
+        <strong>Gist ID:</strong><br>
+        <code id="show-gist-id" style="font-size: 11px; word-break: break-all; color: #d63384;">-</code>
+      </div>
+    </div>
+    <input type="text" id="api-key" placeholder="GitHub Token" />
+    <input type="text" id="project-key" placeholder="Gist ID (分享给其他用户)" />
     <button onclick="saveConfig()">保存配置</button>
-    <button onclick="testConnection()" style="margin-top: 5px; background: #28a745;">测试连接</button>
+    <button onclick="copyGistId()" style="margin-top: 5px; background: #28a745;">复制 Gist ID</button>
     <div id="config-status" class="status" style="display: none;"></div>
     <div style="margin-top: 10px; font-size: 11px; color: #666;">
-      💡 提示：留空则使用本地存储
+      💡 提示：Gist ID 需要分享给其他用户
     </div>
   </div>
 
   <button onclick="toggleConfig()" style="position: fixed; top: 20px; right: 20px; z-index: 999; background: #667eea; color: white; border: none; width: 40px; height: 40px; border-radius: 50%; cursor: pointer; font-size: 20px; box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);">
     ⚙️
+  </button>
+
+  <button onclick="window.location.href='help.html'" style="position: fixed; top: 70px; right: 20px; z-index: 999; background: #28a745; color: white; border: none; width: 40px; height: 40px; border-radius: 50%; cursor: pointer; font-size: 20px; box-shadow: 0 4px 15px rgba(40, 167, 69, 0.4);">
+    ❓
   </button>
 
   <div id="app">
@@ -215,25 +229,62 @@
     function toggleConfig() {
       const panel = document.getElementById('config-panel');
       panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+      if (panel.style.display === 'block') {
+        loadCurrentConfig();
+      }
     }
 
     function saveConfig() {
       const apiKey = document.getElementById('api-key').value;
       const projectKey = document.getElementById('project-key').value;
 
-      if (apiKey) localStorage.setItem('deta_api_key', apiKey);
-      if (projectKey) localStorage.setItem('deta_project_key', projectKey);
+      if (apiKey) localStorage.setItem('gist_token', apiKey);
+      if (projectKey) localStorage.setItem('gist_id', projectKey);
 
       showStatus('配置已保存！刷新页面生效', 'success');
       setTimeout(() => location.reload(), 1500);
     }
 
-    function testConnection() {
-      showStatus('测试中...', 'success');
-      // 简单测试 - 实际会在 app-cloud.js 中实现
-      setTimeout(() => {
-        showStatus('连接成功！✓', 'success');
-      }, 1000);
+    function copyGistId() {
+      const gistId = localStorage.getItem('gist_id');
+      if (!gistId) {
+        showStatus('未找到 Gist ID', 'error');
+        return;
+      }
+
+      // 创建临时文本框来复制
+      const textarea = document.createElement('textarea');
+      textarea.value = gistId;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+
+      try {
+        document.execCommand('copy');
+        showStatus('Gist ID 已复制到剪贴板！', 'success');
+      } catch (e) {
+        showStatus('复制失败，Gist ID: ' + gistId, 'error');
+      }
+
+      document.body.removeChild(textarea);
+    }
+
+    function loadCurrentConfig() {
+      const token = localStorage.getItem('gist_token');
+      const gistId = localStorage.getItem('gist_id');
+
+      if (token) {
+        document.getElementById('show-token').textContent = token.substring(0, 15) + '...';
+      } else {
+        document.getElementById('show-token').textContent = '未配置';
+      }
+
+      if (gistId) {
+        document.getElementById('show-gist-id').textContent = gistId;
+      } else {
+        document.getElementById('show-gist-id').textContent = '未配置';
+      }
     }
 
     function showStatus(message, type) {
@@ -245,10 +296,11 @@
 
     // 加载保存的配置
     window.addEventListener('DOMContentLoaded', () => {
-      const apiKey = localStorage.getItem('deta_api_key');
-      const projectKey = localStorage.getItem('deta_project_key');
-      if (apiKey) document.getElementById('api-key').value = apiKey;
-      if (projectKey) document.getElementById('project-key').value = projectKey;
+      const token = localStorage.getItem('gist_token');
+      const gistId = localStorage.getItem('gist_id');
+      if (token) document.getElementById('api-key').value = token;
+      if (gistId) document.getElementById('project-key').value = gistId;
+      loadCurrentConfig();
     });
   </script>
 </body>
