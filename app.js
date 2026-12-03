@@ -19,24 +19,54 @@ createApp({
         {
           name: '汤品',
           icon: '🍲',
-          dishes: ['紫菜汤', '佛手瓜肉丝蛋汤', '菠菜蛋花汤']
+          dishes: [
+            { name: '紫菜汤', options: null },
+            { name: '佛手瓜肉丝蛋汤', options: null },
+            { name: '菠菜鸡蛋汤', options: ['默认', '加牛肉'] }
+          ]
         },
         {
           name: '主食',
           icon: '🍜',
-          dishes: ['炒年糕', '炒米线', '饺子', '蛋炒饭']
+          dishes: [
+            { name: '炒年糕', options: ['不辣', '微辣', '中辣', '超级辣'] },
+            { name: '炒米线', options: ['不辣', '微辣', '中辣', '超级辣'] },
+            { name: '饺子', options: null },
+            { name: '蛋炒饭', options: null }
+          ]
         },
         {
           name: '小炒',
           icon: '🥘',
-          dishes: ['芹菜炒牛肉', '韭黄炒蛋']
+          dishes: [
+            { name: '芹菜炒牛肉', options: null },
+            { name: '韭黄炒蛋', options: null }
+          ]
         },
         {
-          name: '大餐',
+          name: '烧烤',
+          icon: '�串',
+          dishes: [
+            { name: '烤茄子', options: ['不辣', '微辣', '中辣', '超级辣'] }
+          ]
+        },
+        {
+          name: '主菜',
           icon: '🍖',
-          dishes: ['芋头煲', '蒜蓉粉丝虾', '酸菜鱼', '板栗炖鸡']
+          dishes: [
+            { name: '芋头煲', options: null },
+            { name: '蒜蓉粉丝虾', options: null },
+            { name: '酸菜鱼', options: null },
+            { name: '板栗炖鸡', options: null },
+            { name: '冬瓜虫草炖鸡', options: null }
+          ]
         }
-      ]
+      ],
+
+      // 子选项相关
+      showingOptionsFor: null,
+      pendingDish: null,
+      dishOptions: []
     };
   },
 
@@ -174,18 +204,60 @@ createApp({
     },
 
     // 判断菜品是否已选
-    isSelected(dish) {
-      return this.selectedDishes.includes(dish);
+    isSelected(dishItem) {
+      const dishName = typeof dishItem === 'string' ? dishItem : dishItem.name;
+      return this.selectedDishes.some(selected => {
+        if (typeof selected === 'string') {
+          return selected === dishName || selected.startsWith(dishName + '（');
+        }
+        return selected === dishName;
+      });
     },
 
     // 切换菜品选择状态
-    toggleDish(dish) {
-      const index = this.selectedDishes.indexOf(dish);
-      if (index > -1) {
-        this.selectedDishes.splice(index, 1);
+    toggleDish(dishItem) {
+      const dishName = typeof dishItem === 'string' ? dishItem : dishItem.name;
+      const dishOptions = typeof dishItem === 'object' ? dishItem.options : null;
+
+      const selectedIndex = this.selectedDishes.findIndex(selected => {
+        if (typeof selected === 'string') {
+          return selected === dishName || selected.startsWith(dishName + '（');
+        }
+        return selected === dishName;
+      });
+
+      if (selectedIndex > -1) {
+        this.selectedDishes.splice(selectedIndex, 1);
+        if (this.showingOptionsFor === dishName) {
+          this.showingOptionsFor = null;
+        }
       } else {
-        this.selectedDishes.push(dish);
+        if (dishOptions && dishOptions.length > 0) {
+          this.showingOptionsFor = dishName;
+          this.pendingDish = dishName;
+          this.dishOptions = dishOptions;
+        } else {
+          this.selectedDishes.push(dishName);
+        }
       }
+    },
+
+    // 选择子选项
+    selectDishOption(option) {
+      if (this.pendingDish) {
+        const fullDishName = `${this.pendingDish}（${option}）`;
+        this.selectedDishes.push(fullDishName);
+        this.showingOptionsFor = null;
+        this.pendingDish = null;
+        this.dishOptions = [];
+      }
+    },
+
+    // 取消子选项选择
+    cancelDishOption() {
+      this.showingOptionsFor = null;
+      this.pendingDish = null;
+      this.dishOptions = [];
     },
 
     // 移除已选菜品
@@ -197,6 +269,9 @@ createApp({
     cancelOrdering() {
       this.currentView = 'calendar';
       this.selectedDishes = [];
+      this.showingOptionsFor = null;
+      this.pendingDish = null;
+      this.dishOptions = [];
     },
 
     // 确认订单

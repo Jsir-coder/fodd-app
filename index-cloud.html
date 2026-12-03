@@ -163,14 +163,33 @@
           <div class="dishes-list">
             <div
               v-for="dish in category.dishes"
-              :key="dish"
+              :key="typeof dish === 'string' ? dish : dish.name"
               :class="['dish-item', { 'selected': isSelected(dish) }]"
               @click="toggleDish(dish)"
             >
-              <span class="dish-name">{{ dish }}</span>
+              <span class="dish-name">{{ typeof dish === 'string' ? dish : dish.name }}</span>
               <span v-if="isSelected(dish)" class="check-mark">✓</span>
             </div>
           </div>
+        </div>
+      </div>
+
+      <!-- 子选项弹窗 -->
+      <div v-if="showingOptionsFor" class="options-modal" @click="cancelDishOption">
+        <div class="options-content" @click.stop>
+          <h3>{{ showingOptionsFor }}</h3>
+          <p>请选择：</p>
+          <div class="options-list">
+            <button
+              v-for="option in dishOptions"
+              :key="option"
+              @click="selectDishOption(option)"
+              class="option-btn"
+            >
+              {{ option }}
+            </button>
+          </div>
+          <button @click="cancelDishOption" class="btn-cancel-option">取消</button>
         </div>
       </div>
 
