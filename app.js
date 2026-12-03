@@ -45,7 +45,7 @@ createApp({
         },
         {
           name: '烧烤',
-          icon: '�串',
+          icon: '🍢',
           dishes: [
             { name: '烤茄子', options: ['不辣', '微辣', '中辣', '超级辣'] }
           ]
